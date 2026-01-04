@@ -1,0 +1,9 @@
+Welcome to {{{COMPANY_NAME}}}!
+
+Hi {{{USER_NAME}}},
+
+Thank you for joining us. We're excited to have you on board!
+
+Best regards,
+The {{{COMPANY_NAME}}} Team
+

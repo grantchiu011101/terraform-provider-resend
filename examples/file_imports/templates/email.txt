@@ -1,0 +1,6 @@
+Order Confirmation
+
+Your order number is: {{{ORDER_NUMBER}}}
+
+Thank you for your purchase!
+

@@ -1,0 +1,103 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Set up GPG
+        id: gpg
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            echo "fingerprint=$(gpg --list-secret-keys --keyid-format LONG | grep -A 1 '^sec' | tail -1 | awk '{print $1}' | cut -d'/' -f2)" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Get version from tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Version: $VERSION"
+
+      - name: Install dependencies
+        run: go mod download
+
+      - name: Generate documentation
+        run: |
+          go install github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@latest
+          tfplugindocs generate --provider-name resend
+
+      - name: Commit documentation
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add docs/
+          git diff --staged --quiet || git commit -m "docs: generate provider documentation for v${{ steps.version.outputs.version }}"
+          git push
+
+      - name: Build provider binaries
+        env:
+          CGO_ENABLED: 0
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_linux_amd64
+          GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_linux_arm64
+          GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_darwin_amd64
+          GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_darwin_arm64
+          GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_windows_amd64.exe
+          GOOS=windows GOARCH=arm64 go build -ldflags="-s -w" -o dist/terraform-provider-resend_${VERSION}_windows_arm64.exe
+
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: |
+          find . -type f -name 'terraform-provider-resend_*' -exec sha256sum {} \; > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Sign SHA256SUMS
+        if: steps.gpg.outputs.fingerprint != ''
+        working-directory: dist
+        env:
+          GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+          PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          echo "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --default-key "$GPG_FINGERPRINT" --detach-sign --armor SHA256SUMS
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: dist/*
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-binaries
+          path: dist/*
+          retention-days: 30
+

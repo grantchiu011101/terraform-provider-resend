@@ -1,0 +1,12 @@
+# Compiled Pug templates
+templates/compiled/
+
+# Node modules (if installing locally)
+node_modules/
+
+# Terraform files
+.terraform/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+

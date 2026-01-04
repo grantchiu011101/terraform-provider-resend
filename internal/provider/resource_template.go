@@ -27,17 +27,17 @@ func resourceTemplate() *schema.Resource {
 			"html": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The HTML content of the email template.",
+				Description: "The HTML content of the email template. Can be inline HTML or a file path (relative or absolute). Use Terraform's `file()` function for better file handling.",
 			},
 			"text": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The plain text content of the email template.",
+				Description: "The plain text content of the email template. Can be inline text or a file path (relative or absolute). Use Terraform's `file()` function for better file handling.",
 			},
 			"subject": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The subject line of the email template.",
+				Description: "The subject line of the email template. Can be inline text or a file path (relative or absolute).",
 			},
 			"variables": {
 				Type:        schema.TypeList,
@@ -81,21 +81,38 @@ func resourceTemplateCreate(ctx context.Context, d *schema.ResourceData, m inter
 	client := m.(*resend.Client)
 
 	name := d.Get("name").(string)
-	html := d.Get("html").(string)
-	text := d.Get("text").(string)
-	subject := d.Get("subject").(string)
+	htmlRaw := d.Get("html").(string)
+	textRaw := d.Get("text").(string)
+	subjectRaw := d.Get("subject").(string)
 
 	params := resend.CreateTemplateRequest{
 		Name: name,
 	}
 
-	if html != "" {
+	// Handle HTML - support both inline content and file paths
+	if htmlRaw != "" {
+		html, err := readFileContent(htmlRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading HTML file: %w", err))
+		}
 		params.HTML = &html
 	}
-	if text != "" {
+	
+	// Handle text - support both inline content and file paths
+	if textRaw != "" {
+		text, err := readFileContent(textRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading text file: %w", err))
+		}
 		params.Text = &text
 	}
-	if subject != "" {
+	
+	// Handle subject - support both inline content and file paths
+	if subjectRaw != "" {
+		subject, err := readFileContent(subjectRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading subject file: %w", err))
+		}
 		params.Subject = &subject
 	}
 
@@ -180,21 +197,38 @@ func resourceTemplateUpdate(ctx context.Context, d *schema.ResourceData, m inter
 
 	templateID := d.Id()
 	name := d.Get("name").(string)
-	html := d.Get("html").(string)
-	text := d.Get("text").(string)
-	subject := d.Get("subject").(string)
+	htmlRaw := d.Get("html").(string)
+	textRaw := d.Get("text").(string)
+	subjectRaw := d.Get("subject").(string)
 
 	params := resend.UpdateTemplateRequest{
 		Name: name,
 	}
 
-	if html != "" {
+	// Handle HTML - support both inline content and file paths
+	if htmlRaw != "" {
+		html, err := readFileContent(htmlRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading HTML file: %w", err))
+		}
 		params.HTML = &html
 	}
-	if text != "" {
+	
+	// Handle text - support both inline content and file paths
+	if textRaw != "" {
+		text, err := readFileContent(textRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading text file: %w", err))
+		}
 		params.Text = &text
 	}
-	if subject != "" {
+	
+	// Handle subject - support both inline content and file paths
+	if subjectRaw != "" {
+		subject, err := readFileContent(subjectRaw)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error reading subject file: %w", err))
+		}
 		params.Subject = &subject
 	}
 
