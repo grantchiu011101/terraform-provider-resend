@@ -77,13 +77,13 @@ Manages an email template in Resend.
 ```hcl
 resource "resend_template" "order_confirmation" {
   name    = "order-confirmation"
-  subject = "Order Confirmation - Order #{{ORDER_NUMBER}}"
+  subject = "Order Confirmation - Order #{{{ORDER_NUMBER}}}"
   html    = <<-EOT
     <html>
       <body>
         <h1>Thank you for your order!</h1>
-        <p>Order Number: {{ORDER_NUMBER}}</p>
-        <p>Total: ${{TOTAL}}</p>
+        <p>Order Number: {{{ORDER_NUMBER}}}</p>
+        <p>Total: ${{{TOTAL}}}</p>
       </body>
     </html>
   EOT
@@ -101,6 +101,8 @@ resource "resend_template" "order_confirmation" {
   }
 }
 ```
+
+**Note**: Resend uses triple curly braces `{{{VARIABLE_NAME}}}` for template variables in HTML/text content, not double curly braces.
 
 #### Argument Reference
 
